@@ -145,3 +145,7 @@ npm test               # 87 tests: family matching, creators, providers, pricing
 npm run build          # production bundle
 npm run data:validate  # 947 offers, 13 providers, 20 default families
 ```
+
+## License
+
+MIT — see [LICENSE](LICENSE). The license covers the application code. Provider names, model names and pricing data belong to their respective providers and are included for comparison only; they are not part of the licensed software.

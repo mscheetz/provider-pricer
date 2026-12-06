@@ -12,6 +12,7 @@
     "data:validate": "node scripts/validate-snapshot.mjs"
   },
   "private": true,
+  "license": "MIT",
   "packageManager": "npm@11.21.3",
   "dependencies": {
     "@angular/common": "^22.3.0",
