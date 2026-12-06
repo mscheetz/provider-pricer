@@ -1,0 +1,36 @@
+{
+  "name": "provider-pricer",
+  "version": "0.1.0",
+  "scripts": {
+    "ng": "ng",
+    "start": "node scripts/pricing-proxy.mjs & PROXY_PID=$!; trap 'kill $PROXY_PID 2>/dev/null' EXIT INT TERM; ng serve",
+    "proxy": "node scripts/pricing-proxy.mjs",
+    "build": "ng build",
+    "watch": "ng build --watch --configuration development",
+    "test": "ng test",
+    "data:refresh": "esbuild scripts/refresh-prices.mts --bundle --platform=node --format=esm --outfile=.cache/refresh-prices.mjs --log-level=warning && node .cache/refresh-prices.mjs",
+    "data:validate": "node scripts/validate-snapshot.mjs"
+  },
+  "private": true,
+  "packageManager": "npm@11.21.3",
+  "dependencies": {
+    "@angular/common": "^22.3.0",
+    "@angular/compiler": "^22.3.0",
+    "@angular/core": "^22.3.0",
+    "@angular/forms": "^22.3.0",
+    "@angular/platform-browser": "^22.3.0",
+    "@angular/router": "^22.3.0",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.3.0",
+    "@angular/cli": "^22.3.0",
+    "@angular/compiler-cli": "^22.3.0",
+    "jsdom": "^31.0.0",
+    "prettier": "^3.8.1",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.2",
+    "vitest": "^5.0.0"
+  }
+}

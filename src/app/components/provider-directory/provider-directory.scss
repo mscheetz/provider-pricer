@@ -1,0 +1,258 @@
+:host {
+  display: block;
+}
+
+.provider-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.provider-card {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.provider-card:hover {
+  border-color: var(--line-strong);
+  transform: translateY(-1px);
+}
+
+.provider-card--hidden {
+  background: transparent;
+  box-shadow: none;
+  border-style: dashed;
+}
+
+.provider-card--hidden .provider-avatar,
+.provider-card--hidden .provider-feature {
+  opacity: 0.55;
+}
+
+.provider-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.provider-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  color: var(--accent-strong);
+  font-size: 10px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.provider-title {
+  min-width: 0;
+  flex: 1;
+}
+
+.provider-title h3 {
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.provider-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 9.5px;
+  color: var(--faint);
+  margin-top: 1px;
+}
+
+.kind-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.kind-dot--snapshot {
+  background: var(--warm);
+}
+
+.kind-dot--custom {
+  background: var(--blue);
+}
+
+.offer-count {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1;
+}
+
+.offer-count small {
+  font-family: Inter, ui-sans-serif, sans-serif;
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+  margin-top: 2px;
+}
+
+.provider-feature {
+  background: var(--input-bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+}
+
+.feature-label {
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.feature-name {
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.3;
+  min-height: 28px;
+}
+
+.feature-name--muted {
+  color: var(--muted);
+  font-weight: 550;
+}
+
+.feature-prices {
+  display: flex;
+  gap: 10px;
+  margin-top: 3px;
+}
+
+.feature-prices span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.feature-prices i {
+  font-style: normal;
+  font-size: 8px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.feature-prices strong {
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.feature-fee {
+  font-size: 8.5px;
+  line-height: 1.4;
+  color: var(--warm);
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.feature-note {
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.45;
+  margin-top: 2px;
+}
+
+.provider-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 9.5px;
+  color: var(--faint);
+}
+
+.provider-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.provider-toggle {
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+}
+
+.provider-toggle:hover {
+  border-color: var(--warm);
+  background: var(--warm-soft);
+  color: var(--warm);
+}
+
+.provider-toggle--add {
+  border-style: dashed;
+  color: var(--accent-strong);
+}
+
+.provider-toggle--add:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.provider-foot a {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--accent-strong);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.provider-foot a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 1180px) {
+  .provider-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 860px) {
+  .provider-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .provider-grid {
+    grid-template-columns: 1fr;
+  }
+}

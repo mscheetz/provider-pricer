@@ -1,0 +1,513 @@
+@if (open()) {
+  <div class="overlay" (click)="close()">
+    <aside
+      class="drawer"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="manager-title"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="drawer-head">
+        <div>
+          <span class="eyebrow">Your comparison</span>
+          <h2 id="manager-title">Manage models &amp; providers</h2>
+        </div>
+        <button type="button" class="icon-btn" (click)="close()" aria-label="Close manager">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+        </button>
+      </header>
+
+      <div class="drawer-tabs" role="tablist" aria-label="Manage models and providers">
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="mode() === 'models'"
+          [class.active]="mode() === 'models'"
+          (click)="setMode('models')"
+        >
+          Models
+          <span>{{ selectedCount() }}/{{ store.availableFamilies().length }}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="mode() === 'providers'"
+          [class.active]="mode() === 'providers'"
+          (click)="setMode('providers')"
+        >
+          Providers
+          <span>{{ selectedProviderCount() }}/{{ store.totalProviders() }}</span>
+        </button>
+      </div>
+
+      @if (mode() === 'models') {
+        <div class="drawer-tools">
+          <label class="search-field">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true">
+              <circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.7" />
+              <path d="m16 16 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+            </svg>
+            <input
+              type="search"
+              placeholder="Search models…"
+              [value]="query()"
+              (input)="setQuery($any($event.target).value)"
+              aria-label="Search models"
+            />
+          </label>
+          <button type="button" class="btn reset-btn" (click)="reset()">Reset</button>
+        </div>
+
+        <div class="creator-filter">
+          <label for="creator-select">Creator</label>
+          <select
+            id="creator-select"
+            [value]="creator()"
+            (change)="setCreator($any($event.target).value)"
+          >
+            <option value="all">All creators ({{ store.availableFamilies().length }})</option>
+            @for (option of store.creatorOptions(); track option.id) {
+              <option [value]="option.id">{{ option.name }} ({{ option.count }})</option>
+            }
+          </select>
+        </div>
+
+        <div class="drawer-summary">
+          <strong>{{ selectedCount() }}</strong> in matrix
+          <span class="divider-dot"></span>
+          {{ filtered().length }} shown
+          <span class="divider-dot"></span>
+          saved on this device
+        </div>
+
+        <ul class="family-list">
+          @for (family of filtered(); track family.id) {
+            <li class="family-row" [class.family-row--selected]="family.selected">
+              <div class="family-info">
+                <div class="family-title">
+                  <strong>{{ family.name }}</strong>
+                  @if (family.isDefault) {
+                    <span class="badge">Top {{ store.defaultFamilies().length }}</span>
+                  }
+                  @if (family.selected) {
+                    <span class="badge badge--accent">In matrix</span>
+                  }
+                </div>
+                <span class="family-meta">
+                  {{ family.creator.name }} · {{ family.providerCount }}
+                  {{ family.providerCount === 1 ? 'provider' : 'providers' }} ·
+                  {{ family.offerCount }}
+                  {{ family.offerCount === 1 ? 'offer' : 'offers' }}
+                </span>
+              </div>
+              <button
+                type="button"
+                class="toggle-btn"
+                [class.toggle-btn--remove]="family.selected"
+                (click)="toggle(family.id)"
+              >
+                {{ family.selected ? 'Remove' : 'Add' }}
+              </button>
+            </li>
+          }
+        </ul>
+
+        @if (!filtered().length) {
+          <div class="drawer-empty">
+            <strong>No models match these filters.</strong>
+            <p>Try a shorter search or a different creator.</p>
+            @if (query() || creator() !== 'all') {
+              <button type="button" class="btn clear-btn" (click)="clearFilters()">Clear filters</button>
+            }
+          </div>
+        }
+
+        <footer class="drawer-foot">
+          <p>
+            Extra models come from the same 13 provider feeds. Removing a model only
+            changes your local matrix — it never changes the underlying price data.
+          </p>
+        </footer>
+      } @else {
+        @if (customFormOpen()) {
+          <form class="custom-form" (submit)="submitCustom($event)">
+            <div class="custom-form-head">
+              <span class="eyebrow">Custom provider</span>
+              @if (customEditingProvider(); as provider) {
+                <h3>Add offer to {{ provider.name }}</h3>
+                <p>
+                  Fetch its pricing source or enter another model price manually.
+                  Prices are USD per 1M tokens.
+                </p>
+              } @else {
+                <h3>Add a provider</h3>
+                <p>
+                  Enter the provider, then fetch its model prices or add one
+                  manually. It will appear in the leaderboard, matrix and calculator.
+                </p>
+              }
+            </div>
+
+            @if (!customProviderId()) {
+              <label class="form-field">
+                <span>Provider name</span>
+                <input
+                  type="text"
+                  [value]="customDraft().name"
+                  (input)="setCustomField('name', $any($event.target).value)"
+                  placeholder="e.g. Acme Inference"
+                  required
+                />
+              </label>
+              <label class="form-field">
+                <span>Website <em>optional</em></span>
+                <input
+                  type="text"
+                  [value]="customDraft().url"
+                  (input)="setCustomField('url', $any($event.target).value)"
+                  placeholder="https://acme.example"
+                />
+              </label>
+              <label class="form-field">
+                <span>Pricing page URL <em>HTML or docs</em></span>
+                <input
+                  type="text"
+                  [value]="customDraft().pricingUrl"
+                  (input)="setCustomField('pricingUrl', $any($event.target).value)"
+                  placeholder="https://docs.acme.example/pricing"
+                />
+                <span class="field-note">
+                  This may be a pricing section inside the provider’s documentation.
+                </span>
+              </label>
+              <label class="form-field">
+                <span>Pricing API URL <em>JSON, optional</em></span>
+                <input
+                  type="text"
+                  [value]="customDraft().apiUrl"
+                  (input)="setCustomField('apiUrl', $any($event.target).value)"
+                  placeholder="https://acme.example/api/models"
+                />
+              </label>
+              <p class="form-hint">
+                Set a pricing page, a pricing API, or both. The API is tried first
+                when both are provided.
+              </p>
+            }
+
+            <div class="import-fetch">
+              <div>
+                <span class="form-section-label">Auto-import</span>
+                <p>
+                  Fetch model names and prices from the pricing page or JSON API.
+                  When running <code>npm start</code>, blocked requests retry through
+                  the local proxy. If both are unavailable, paste the HTML or JSON
+                  below.
+                </p>
+                @if (customImportUrls().length) {
+                  <span class="import-source">{{ customImportUrls().join(' · ') }}</span>
+                }
+              </div>
+              <button
+                type="button"
+                class="btn import-btn"
+                (click)="fetchCustomPricing()"
+                [disabled]="importLoading()"
+              >
+                {{ importLoading() ? 'Fetching…' : 'Fetch models & prices' }}
+              </button>
+            </div>
+
+            @if (importRows().length) {
+              <div class="import-summary">
+                <strong>{{ selectedImportCount() }}</strong> selected
+                <span class="divider-dot"></span>
+                {{ importRows().length }} found
+                @if (trackedImportCount()) {
+                  <span class="divider-dot"></span>
+                  {{ trackedImportCount() }} tracked
+                }
+              </div>
+
+              <div class="import-toolbar">
+                <button type="button" class="link-btn" (click)="selectVisibleImports(true)">
+                  Select all
+                </button>
+                <button type="button" class="link-btn" (click)="selectVisibleImports(false)">
+                  Clear
+                </button>
+                <button type="button" class="link-btn" (click)="showManualEntry()">
+                  Enter manually
+                </button>
+              </div>
+
+              @if (trackedImportCount() && importRows().length > trackedImportCount()) {
+                <label class="import-show-all">
+                  <input
+                    type="checkbox"
+                    [checked]="!importOnlyTracked()"
+                    (change)="setImportOnlyTracked(!$any($event.target).checked)"
+                  />
+                  Show all {{ importRows().length }} imported models
+                </label>
+              }
+
+              <div class="import-scale">
+                <label>
+                  <span>Price multiplier</span>
+                  <input
+                    type="number"
+                    min="0.000001"
+                    step="any"
+                    [value]="importScale()"
+                    (input)="setImportScale($any($event.target).value)"
+                  />
+                </label>
+                <span>Use 0.001 if prices are 1,000× too high, or 1000000 if per-token values are too low.</span>
+              </div>
+
+              <ul class="import-list">
+                @for (row of visibleImportRows(); track row.id) {
+                  <li class="import-row" [class.import-row--selected]="row.selected">
+                    <label>
+                      <input
+                        type="checkbox"
+                        [checked]="row.selected"
+                        (change)="toggleImportRow(row.id)"
+                      />
+                      <span class="import-name">{{ row.modelName }}</span>
+                      <span class="import-family">{{ row.familyName ?? 'New family' }}</span>
+                      <span class="import-price">
+                        {{ formatPrice(scaledPrice(row.input)) }} in ·
+                        {{ formatPrice(scaledPrice(row.output)) }} out
+                      </span>
+                    </label>
+                  </li>
+                }
+              </ul>
+
+              @if (customError()) {
+                <p class="form-error" role="alert">{{ customError() }}</p>
+              }
+
+              <div class="form-actions">
+                <button type="button" class="btn" (click)="cancelCustom()">Cancel</button>
+                <button type="submit" class="btn btn--primary">
+                  {{ customProviderId() ? 'Add' : 'Add provider with' }}
+                  {{ selectedImportCount() }}
+                  {{ selectedImportCount() === 1 ? 'offer' : 'offers' }}
+                </button>
+              </div>
+            } @else {
+              <span class="form-section-label">Price offer</span>
+
+              <label class="form-field">
+                <span>Model name</span>
+                <input
+                  type="text"
+                  [value]="customDraft().modelName"
+                  (input)="setCustomField('modelName', $any($event.target).value)"
+                  placeholder="e.g. GPT-6.1 Sol"
+                  required
+                />
+              </label>
+
+              <div class="form-grid">
+                <label class="form-field">
+                  <span>Input <em>USD / 1M</em></span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    [value]="customDraft().input"
+                    (input)="setCustomField('input', $any($event.target).value)"
+                    placeholder="2.00"
+                    required
+                  />
+                </label>
+                <label class="form-field">
+                  <span>Output <em>USD / 1M</em></span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    [value]="customDraft().output"
+                    (input)="setCustomField('output', $any($event.target).value)"
+                    placeholder="10.00"
+                    required
+                  />
+                </label>
+                <label class="form-field">
+                  <span>Cached read <em>optional</em></span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    [value]="customDraft().cacheRead"
+                    (input)="setCustomField('cacheRead', $any($event.target).value)"
+                    placeholder="0.20"
+                  />
+                </label>
+                <label class="form-field">
+                  <span>Cache write <em>optional</em></span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    [value]="customDraft().cacheWrite"
+                    (input)="setCustomField('cacheWrite', $any($event.target).value)"
+                    placeholder="2.50"
+                  />
+                </label>
+                <label class="form-field">
+                  <span>Context <em>tokens, optional</em></span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1000"
+                    [value]="customDraft().context"
+                    (input)="setCustomField('context', $any($event.target).value)"
+                    placeholder="128000"
+                  />
+                </label>
+                <label class="form-field">
+                  <span>Note <em>optional</em></span>
+                  <input
+                    type="text"
+                    [value]="customDraft().note"
+                    (input)="setCustomField('note', $any($event.target).value)"
+                    placeholder="e.g. includes platform fee"
+                  />
+                </label>
+              </div>
+
+              <p class="form-hint">
+                Abliterated, uncensored and fast variants are detected from the model
+                name. All custom data stays in this browser.
+              </p>
+
+              @if (importError()) {
+                <p class="form-error" role="alert">{{ importError() }}</p>
+              }
+
+              @if (customError()) {
+                <p class="form-error" role="alert">{{ customError() }}</p>
+              }
+
+              @if (importError()) {
+                <label class="form-field">
+                  <span>Paste pricing page HTML or JSON</span>
+                  <textarea
+                    rows="5"
+                    [value]="pasteText()"
+                    (input)="pasteText.set($any($event.target).value)"
+                    placeholder="Paste the page source or a JSON model list here."
+                  ></textarea>
+                </label>
+                <button type="button" class="btn parse-btn" (click)="parseCustomPaste()">
+                  Parse pasted content
+                </button>
+              }
+
+              <div class="form-actions">
+                <button type="button" class="btn" (click)="cancelCustom()">Cancel</button>
+                <button type="submit" class="btn btn--primary">
+                  {{ customProviderId() ? 'Add offer' : 'Add provider' }}
+                </button>
+              </div>
+            }
+          </form>
+        } @else {
+          <div class="drawer-tools provider-tools">
+            <p>
+              Providers are included by default. Remove one to exclude it from the
+              leaderboard, matrix and calculator. Removed providers show an Add
+              button.
+            </p>
+            <button type="button" class="btn reset-btn" (click)="reset()">Select all</button>
+          </div>
+
+          <div class="drawer-summary">
+            <strong>{{ selectedProviderCount() }}</strong> of {{ store.totalProviders() }} in comparison
+            <span class="divider-dot"></span>
+            saved on this device
+          </div>
+
+          <div class="custom-provider-callout">
+            <button
+              type="button"
+              class="btn btn--primary custom-provider-btn"
+              (click)="startCustomProvider()"
+            >
+              <span aria-hidden="true">+</span> Add a new provider
+            </button>
+            <p>Manually enter a provider and its first model price.</p>
+          </div>
+
+          <ul class="provider-list">
+            @for (provider of store.providerOptions(); track provider.id) {
+              <li class="family-row provider-row" [class.family-row--selected]="provider.selected">
+                <span class="provider-avatar" aria-hidden="true">{{ initials(provider.name) }}</span>
+                <div class="family-info">
+                  <div class="family-title">
+                    <strong>{{ provider.name }}</strong>
+                    @if (provider.source === 'custom') {
+                      <span class="badge badge--blue">Custom</span>
+                    }
+                    @if (!provider.selected) {
+                      <span class="badge">Hidden</span>
+                    }
+                  </div>
+                  <span class="family-meta">
+                    {{ provider.offerCount }}
+                    {{ provider.offerCount === 1 ? 'offer' : 'offers' }} · {{ sourceLabel(provider) }}
+                  </span>
+                </div>
+                <div class="provider-row-actions">
+                  @if (provider.source === 'custom') {
+                    <button
+                      type="button"
+                      class="custom-offer-btn"
+                      (click)="startCustomOffer(provider.id)"
+                      title="Add another price offer"
+                    >
+                      + Offer
+                    </button>
+                    <button
+                      type="button"
+                      class="icon-btn icon-btn--mini"
+                      (click)="deleteCustomProvider(provider)"
+                      [attr.aria-label]="'Delete ' + provider.name"
+                      title="Delete custom provider"
+                    >
+                      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" aria-hidden="true">
+                        <path d="M4 7h16M9 7V4.8h6V7M6.5 7l.8 12.2h9.4L17.5 7M10 10.5v6M14 10.5v6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+                      </svg>
+                    </button>
+                  }
+                  <button
+                    type="button"
+                    class="toggle-btn"
+                    [class.toggle-btn--remove]="provider.selected"
+                    (click)="toggleProvider(provider.id)"
+                  >
+                    {{ provider.selected ? 'Remove' : 'Add' }}
+                  </button>
+                </div>
+              </li>
+            }
+          </ul>
+
+          <footer class="drawer-foot">
+            <p>
+              Hiding a provider affects the comparison views only. Custom providers
+              and their offers are stored in this browser and can be deleted.
+            </p>
+          </footer>
+        }
+      }
+    </aside>
+  </div>
+}

@@ -1,0 +1,279 @@
+<section class="section" id="leaderboard">
+  <div class="section-head">
+    <div>
+      <span class="eyebrow">Provider leaderboard</span>
+      <h2 class="section-title">{{ store.selectedFamily()?.name ?? 'No model selected' }}</h2>
+      <p class="section-sub">
+        @if (store.selectedFamily(); as family) {
+          {{ family.description }}
+          <span class="divider-dot"></span>
+          {{ store.leaderboard().length }} offers ranked by blended cost
+          <span class="hint" title="Blended cost assumes 3 input tokens for every 1 output token.">(3:1)</span>
+        } @else {
+          Add a model to compare provider pricing.
+        }
+      </p>
+    </div>
+
+    <div class="filters">
+      @if (store.selectedBaseVariantOptions().length) {
+        <div class="variant-chips" role="group" aria-label="Filter by base model">
+          <span class="chip-group-label">Base model</span>
+          @for (option of store.selectedBaseVariantOptions(); track option.value) {
+            <button
+              type="button"
+              class="variant-chip"
+              [class.active]="store.selectedBaseVariant() === option.value"
+              [title]="option.isDefault ? option.label + ' — flagship default' : option.label"
+              (click)="store.setBaseVariant(option.value)"
+            >
+              {{ option.label }}
+              @if (option.isDefault) {
+                <span class="default-mark" aria-label="flagship default">flagship</span>
+              }
+              <span>{{ option.count }}</span>
+            </button>
+          }
+        </div>
+      }
+      @if (store.selectedFamilyOffers().length) {
+        <div class="variant-chips" role="group" aria-label="Filter by variant">
+          @for (option of store.variantOptions(); track option.value) {
+            <button
+              type="button"
+              class="variant-chip"
+              [class.active]="store.variantFilter() === option.value"
+              (click)="store.setVariantFilter(option.value)"
+            >
+              {{ option.label }}
+              <span>{{ option.count }}</span>
+            </button>
+          }
+        </div>
+      }
+      <label class="switch">
+        <input
+          type="checkbox"
+          [checked]="store.includeAlternates()"
+          (change)="store.setIncludeAlternates($any($event.target).checked)"
+        />
+        <span class="switch-track" aria-hidden="true"></span>
+        <span>Spot / flex / TEE tiers</span>
+      </label>
+    </div>
+  </div>
+
+  @if (store.cheapestBlended(); as cheapest) {
+    <div class="cheapest-strip">
+      <div class="cheapest-strip-label">
+        <span class="spark" aria-hidden="true"></span>
+        Best blended price
+      </div>
+      <div class="cheapest-strip-main">
+        <strong>{{ cheapest.providerName }}</strong>
+        <span class="mono">{{ formatUsd(cheapest.input) }} in / {{ formatUsd(cheapest.output) }} out</span>
+        <span class="badge badge--cheap">{{ cheapest.variantLabel }}</span>
+      </div>
+      <a [href]="cheapest.sourceUrl" target="_blank" rel="noopener noreferrer" class="cheapest-link">
+        Verify source
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" aria-hidden="true">
+          <path d="M7 17 17 7M8 7h9v9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </a>
+    </div>
+  }
+
+  <div class="table-card card">
+    @if (store.leaderboard().length) {
+      <div class="table-scroll">
+        <table class="price-table">
+          <thead>
+            <tr>
+              <th class="col-rank">#</th>
+              <th>Provider</th>
+              <th>Offer</th>
+              <th class="num">Input <span class="unit">/ 1M</span></th>
+              <th class="num">Cached <span class="unit">/ 1M</span></th>
+              <th class="num">Output <span class="unit">/ 1M</span></th>
+              <th class="num">Blended <span class="unit">3:1</span></th>
+              <th class="num col-context">Context</th>
+              <th class="col-source"><span class="sr-only">Source</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (offer of store.leaderboard(); track offer.id; let index = $index) {
+              <tr
+                [class.row-cheapest]="isCheapestBlended(offer)"
+                [title]="offerTitle(offer)"
+              >
+                <td class="col-rank">
+                  <span class="rank" [class.rank--top]="index < 3">{{ (index + 1).toString().padStart(2, '0') }}</span>
+                </td>
+                <td>
+                  <div class="provider-cell">
+                    <span class="provider-avatar" aria-hidden="true">{{ initials(offer.providerName) }}</span>
+                    <span class="provider-text">
+                      <strong>{{ offer.providerName }}</strong>
+                      <span class="provider-source">
+                        @if (offer.source === 'custom') {
+                          <span class="source-dot source-dot--custom"></span>
+                          Custom entry
+                        } @else if (isSnapshot(offer)) {
+                          <span class="source-dot source-dot--snapshot"></span>
+                          Verified {{ formatDate(offer.verifiedAt) }}
+                        } @else {
+                          <span class="source-dot"></span>
+                          Live models.dev
+                        }
+                      </span>
+                    </span>
+                  </div>
+                </td>
+                <td>
+                  <div class="offer-cell">
+                    <span class="offer-name">{{ offer.modelName }}</span>
+                    <span class="offer-tags">
+                      @if (offer.variant !== 'standard') {
+                        <span
+                          class="badge"
+                          [class.badge--warm]="offer.variant === 'abliterated'"
+                          [class.badge--blue]="offer.variant === 'uncensored'"
+                          [class.badge--accent]="offer.variant === 'fast'"
+                        >{{ offer.variantLabel }}</span>
+                      }
+                      @if (offer.isAlternate) {
+                        <span class="badge">Alternate tier</span>
+                      }
+                      @if (offer.note) {
+                        <span class="offer-note">{{ offer.note }}</span>
+                      }
+                    </span>
+                  </div>
+                </td>
+                <td class="num price-cell" [class.cell-cheapest]="isCheapestInput(offer)">
+                  {{ formatPrice(offer.input) }}
+                  @if (isCheapestInput(offer)) {
+                    <span class="min-tag">lowest</span>
+                  }
+                </td>
+                <td class="num muted-cell">{{ formatPrice(offer.cacheRead) }}</td>
+                <td class="num price-cell" [class.cell-cheapest]="isCheapestOutput(offer)">
+                  {{ formatPrice(offer.output) }}
+                  @if (isCheapestOutput(offer)) {
+                    <span class="min-tag">lowest</span>
+                  }
+                </td>
+                <td class="num blend-cell">
+                  <strong>{{ formatPrice(blended(offer)) }}</strong>
+                  @if (isCheapestBlended(offer)) {
+                    <span class="badge badge--cheap">Best</span>
+                  }
+                </td>
+                <td class="num col-context">{{ formatContext(offer.context) }}</td>
+                <td class="col-source">
+                  <a
+                    class="source-link"
+                    [href]="offer.sourceUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    [attr.aria-label]="'Verify ' + offer.providerName + ' pricing'"
+                    (click)="$event.stopPropagation()"
+                  >
+                    {{ sourceHost(offer) }}
+                    <svg viewBox="0 0 24 24" width="11" height="11" fill="none" aria-hidden="true">
+                      <path d="M7 17 17 7M8 7h9v9" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </a>
+                  <button
+                    type="button"
+                    class="detail-toggle"
+                    [attr.aria-expanded]="expandedOfferId() === offer.id"
+                    [attr.aria-label]="'Show pricing details for ' + offer.providerName + ' ' + offer.modelName"
+                    [title]="expandedOfferId() === offer.id ? 'Hide details' : 'Show details'"
+                    (click)="toggleDetails(offer.id)"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="12"
+                      height="12"
+                      fill="none"
+                      aria-hidden="true"
+                      [class.open]="expandedOfferId() === offer.id"
+                    >
+                      <path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </button>
+                </td>
+              </tr>
+              @if (expandedOfferId() === offer.id) {
+                <tr class="detail-row">
+                  <td colspan="9">
+                    <div class="offer-detail">
+                      <div class="detail-item">
+                        <span>Input</span>
+                        <strong>{{ withUnit(offer.input) }}</strong>
+                      </div>
+                      <div class="detail-item">
+                        <span>Cached read</span>
+                        <strong>{{ withUnit(offer.cacheRead) }}</strong>
+                      </div>
+                      <div class="detail-item">
+                        <span>Cache write</span>
+                        <strong>{{ withUnit(offer.cacheWrite) }}</strong>
+                      </div>
+                      <div class="detail-item">
+                        <span>Output</span>
+                        <strong>{{ withUnit(offer.output) }}</strong>
+                      </div>
+                      <div class="detail-item">
+                        <span>Context</span>
+                        <strong>{{ formatContext(offer.context) }}</strong>
+                      </div>
+                      <div class="detail-item">
+                        <span>Variant</span>
+                        <strong>{{ offer.variantLabel }}</strong>
+                      </div>
+                      <div class="detail-item">
+                        <span>Source</span>
+                        <a [href]="offer.sourceUrl" target="_blank" rel="noopener noreferrer">
+                          {{ sourceHost(offer) }}
+                        </a>
+                      </div>
+                      <div class="detail-item">
+                        <span>Verified</span>
+                        <strong>{{ formatDate(offer.verifiedAt) }}</strong>
+                      </div>
+                      @if (offer.note) {
+                        <p class="detail-note">{{ offer.note }}</p>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <div class="empty">
+        <div class="empty-icon" aria-hidden="true">∅</div>
+        @if (!store.selectedProviders().length) {
+          <strong>No providers selected.</strong>
+          <p>Add providers in the model manager to compare offers for this model.</p>
+        } @else {
+          <strong>No offers match these filters.</strong>
+          <p>Try another variant, enable alternate tiers, or add a different model.</p>
+          @if (store.variantFilter() !== 'all') {
+            <button type="button" class="btn" (click)="store.setVariantFilter('all')">Show all variants</button>
+          }
+        }
+      </div>
+    }
+  </div>
+
+  <p class="footnote">
+    Cached input = cache-read pricing where published. Missing cache price shows as “—”,
+    not free. “Live” providers can be refreshed in the browser; verified sources are
+    snapshotted at build time.
+  </p>
+</section>

@@ -1,0 +1,220 @@
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="#top" aria-label="Provider Pricer home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none">
+          <path d="M4 18V9M9.3 18V5M14.7 18v-6M20 18v-9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+        </svg>
+      </span>
+      <span class="brand-name">Provider<span>Pricer</span></span>
+    </a>
+
+    <div class="topbar-meta">
+      <span class="freshness" [title]="'Snapshot generated ' + formatDateTime(store.generatedAtLocal())">
+        <span class="pulse" aria-hidden="true"></span>
+        <span class="freshness-full">Snapshot · {{ formatDateTime(store.generatedAtLocal()) }}</span>
+        <span class="freshness-short">Updated {{ formatTime(store.generatedAtLocal()) }}</span>
+      </span>
+      <button
+        type="button"
+        class="btn refresh-btn"
+        (click)="store.refreshLive()"
+        [disabled]="store.refreshing()"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          width="15"
+          height="15"
+          fill="none"
+          [class.spin]="store.refreshing()"
+          aria-hidden="true"
+        >
+          <path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v6h-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        {{ store.refreshing() ? 'Refreshing…' : 'Refresh live' }}
+      </button>
+      <button
+        type="button"
+        class="icon-btn theme-btn"
+        (click)="theme.toggle()"
+        [attr.aria-label]="theme.theme() === 'light' ? 'Switch to dark theme' : 'Switch to light theme'"
+        [title]="theme.theme() === 'light' ? 'Switch to dark theme' : 'Switch to light theme'"
+      >
+        @if (theme.theme() === 'light') {
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" aria-hidden="true">
+            <path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
+          </svg>
+        } @else {
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="1.7" />
+            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+          </svg>
+        }
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="top" class="wrap">
+  @if (store.refreshError()) {
+    <div class="alert" role="status">
+      <span>{{ store.refreshError() }}</span>
+      <button type="button" class="alert-x" (click)="store.refreshError.set(null)" aria-label="Dismiss">×</button>
+    </div>
+  }
+
+  <section class="hero">
+    <div class="hero-copy">
+      <span class="eyebrow">AI price index · per 1M tokens</span>
+      <h1>
+        Every token has a price.<br />
+        <span>Find the lowest one.</span>
+      </h1>
+      <p>
+        Compare input, output and cached pricing across {{ store.totalProviders() }}
+        providers — including abliterated, uncensored and fast-tier offerings that
+        most price trackers leave out.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn--primary" href="#leaderboard">
+          See the leaderboard
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true">
+            <path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </a>
+        <button type="button" class="btn" (click)="openManager('models')">
+          Manage models &amp; providers
+        </button>
+      </div>
+    </div>
+
+    <div class="hero-panel card">
+      <div class="hero-panel-top">
+        <span class="panel-label">Coverage</span>
+        <span class="badge badge--accent">{{ store.totalProviders() }} sources</span>
+      </div>
+      <div class="stat-grid">
+        <div class="stat">
+          <strong>{{ store.totalProviders() }}</strong>
+          <span>providers</span>
+        </div>
+        <div class="stat">
+          <strong>{{ store.totalOffers() }}</strong>
+          <span>price offers</span>
+        </div>
+        <div class="stat">
+          <strong>{{ store.defaultFamilies().length }}</strong>
+          <span>top models</span>
+        </div>
+        <div class="stat">
+          <strong>{{ store.selectedFamilies().length }}</strong>
+          <span>in your matrix</span>
+        </div>
+      </div>
+      <div class="hero-note">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true">
+          <path d="M12 8v5M12 16.5v.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          <circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.5" />
+        </svg>
+        Live models.dev feeds plus verified snapshots for 5 direct sources.
+      </div>
+    </div>
+  </section>
+
+  @if (store.loading()) {
+    <section class="loading card" aria-live="polite">
+      <span class="spinner" aria-hidden="true"></span>
+      <div>
+        <strong>Loading price snapshot</strong>
+        <p>Normalizing 13 provider feeds into one comparable table.</p>
+      </div>
+    </section>
+  } @else if (store.error()) {
+    <section class="loading card" aria-live="polite">
+      <div>
+        <strong>Snapshot unavailable</strong>
+        <p>{{ store.error() }}</p>
+        <button type="button" class="btn" (click)="store.load()">Try again</button>
+      </div>
+    </section>
+  } @else {
+    <section class="modelbar" aria-label="Selected models">
+      <div class="modelbar-head">
+        <span class="modelbar-label">
+          Models
+          <span class="count">{{ store.selectedFamilies().length }}/{{ store.availableFamilies().length }}</span>
+        </span>
+        <div class="modelbar-actions">
+          <button type="button" class="modelbar-add" (click)="openManager('models')">
+            <span aria-hidden="true">+</span> Add model
+          </button>
+          <button
+            type="button"
+            class="modelbar-add modelbar-providers"
+            (click)="openManager('providers')"
+            [title]="store.selectedProviders().length + ' of ' + store.totalProviders() + ' providers included'"
+          >
+            <span aria-hidden="true">+</span> Add provider
+            <span class="modelbar-provider-count">
+              {{ store.selectedProviders().length }}/{{ store.totalProviders() }}
+            </span>
+          </button>
+        </div>
+      </div>
+      <div class="model-chips">
+        @for (family of store.selectedFamilies(); track family.id) {
+          <span class="model-chip" [class.active]="family.id === store.selectedFamily()?.id">
+            <button
+              type="button"
+              class="model-chip-main"
+              (click)="store.selectFamily(family.id)"
+              [attr.aria-pressed]="family.id === store.selectedFamily()?.id"
+            >
+              {{ family.shortName }}
+              <span class="model-chip-count">{{ family.offerCount }}</span>
+            </button>
+            <button
+              type="button"
+              class="model-chip-remove"
+              (click)="store.removeFamily(family.id)"
+              [attr.aria-label]="'Remove ' + family.name"
+              title="Remove from matrix"
+            >
+              ×
+            </button>
+          </span>
+        }
+        @if (!store.selectedFamilies().length) {
+          <span class="modelbar-empty">No models selected. Add one to start comparing.</span>
+        }
+        <button type="button" class="model-chip model-chip--add" (click)="drawerOpen.set(true)">
+          + Add model
+        </button>
+      </div>
+    </section>
+
+    <app-leaderboard />
+    <app-matrix />
+    <app-calculator />
+    <app-provider-directory />
+  }
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-inner">
+    <div>
+      <span class="brand-name footer-brand">Provider<span>Pricer</span></span>
+      <p>USD per 1M tokens. Standard pay-as-you-go list prices unless labeled otherwise.</p>
+    </div>
+    <div class="footer-meta">
+      <span>{{ store.selectedProviders().length }} of {{ store.totalProviders() }} providers · {{ store.defaultFamilies().length }} model families · {{ store.visibleOfferCount() }} offers included</span>
+      <span>Taxes, plan discounts and enterprise pricing excluded.</span>
+    </div>
+  </div>
+</footer>
+
+<app-model-manager
+  [open]="drawerOpen()"
+  [initialTab]="drawerTab()"
+  (closed)="drawerOpen.set(false)"
+/>

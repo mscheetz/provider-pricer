@@ -1,0 +1,150 @@
+<section class="section" id="calculator">
+  <div class="section-head">
+    <div>
+      <span class="eyebrow">Token calculator</span>
+      <h2 class="section-title">What your workload would cost</h2>
+      <p class="section-sub">
+        Monthly estimate for {{ store.selectedFamily()?.name ?? 'the selected model' }},
+        using each provider’s cheapest eligible offer. Cache hits are billed at the
+        published cache-read rate when available.
+      </p>
+    </div>
+    <div class="presets" role="group" aria-label="Workload presets">
+      <button type="button" class="preset" (click)="applyPreset('chat')">Chat</button>
+      <button type="button" class="preset" (click)="applyPreset('agent')">Coding agent</button>
+      <button type="button" class="preset" (click)="applyPreset('batch')">Batch</button>
+    </div>
+  </div>
+
+  <div class="calc-grid">
+    <div class="calc-form card">
+      <h3 class="calc-form-title">Workload</h3>
+      <div class="field-grid">
+        <label class="field">
+          <span>Requests / month</span>
+          <input
+            type="number"
+            min="0"
+            step="100"
+            [value]="store.requestsPerMonth()"
+            (input)="setRequests($any($event.target).value)"
+          />
+        </label>
+        <label class="field">
+          <span>Input tokens / request</span>
+          <input
+            type="number"
+            min="0"
+            step="100"
+            [value]="store.inputTokensPerRequest()"
+            (input)="setInputTokens($any($event.target).value)"
+          />
+        </label>
+        <label class="field">
+          <span>Output tokens / request</span>
+          <input
+            type="number"
+            min="0"
+            step="100"
+            [value]="store.outputTokensPerRequest()"
+            (input)="setOutputTokens($any($event.target).value)"
+          />
+        </label>
+        <label class="field">
+          <span>Cache hit rate</span>
+          <span class="cache-field">
+            <input
+              type="range"
+              min="0"
+              max="100"
+              step="5"
+              [value]="store.cacheHitPercent()"
+              (input)="setCacheHit($any($event.target).value)"
+            />
+            <input
+              type="number"
+              min="0"
+              max="100"
+              step="5"
+              class="cache-number"
+              [value]="store.cacheHitPercent()"
+              (input)="setCacheHit($any($event.target).value)"
+            />
+            <span class="suffix">%</span>
+          </span>
+        </label>
+      </div>
+
+      <div class="calc-summary">
+        <div>
+          <span>Total tokens / month</span>
+          <strong class="mono">
+            {{ formatNumber(store.requestsPerMonth() * (store.inputTokensPerRequest() + store.outputTokensPerRequest())) }}
+          </strong>
+        </div>
+        <div>
+          <span>Cheapest estimate</span>
+          <strong class="mono">{{ formatUsd(cheapestMonthly()) }}</strong>
+        </div>
+      </div>
+
+      <p class="calc-note">
+        AllModels prices include its 5.5% platform fee. Estimates use list prices in
+        USD. Cache-write fees, taxes, minimums, plan discounts and enterprise
+        contracts are excluded. If a provider does not publish cache-read pricing,
+        cached input is billed at its normal input rate.
+      </p>
+    </div>
+
+    <div class="calc-results card">
+      <div class="results-head">
+        <h3>Monthly ranking</h3>
+        <span class="badge">{{ store.calculatorRows().length }} providers</span>
+      </div>
+
+      @if (store.calculatorRows().length) {
+        <ol class="results-list">
+          @for (row of store.calculatorRows(); track row.offer.id; let index = $index) {
+            <li class="result-row" [class.result-row--best]="index === 0">
+              <div class="result-main">
+                <span class="result-rank">{{ index + 1 }}</span>
+                <div class="result-name">
+                  <strong>{{ row.offer.providerName }}</strong>
+                  <span>
+                    {{ row.offer.variantLabel }}
+                    <span class="divider-dot"></span>
+                    {{ formatPrice(row.offer.input) }} in / {{ formatPrice(row.offer.output) }} out
+                  </span>
+                </div>
+                <div class="result-cost">
+                  <strong class="mono">{{ formatUsd(row.monthlyUsd) }}</strong>
+                  <span
+                    class="result-delta"
+                    [class.result-delta--best]="row.vsCheapest < 0.05"
+                  >{{ deltaLabel(row.vsCheapest) }}</span>
+                </div>
+              </div>
+              <div class="bar-track" aria-hidden="true">
+                <span
+                  class="bar-fill"
+                  [class.bar-fill--best]="index === 0"
+                  [style.width.%]="barWidth(row.monthlyUsd)"
+                ></span>
+              </div>
+            </li>
+          }
+        </ol>
+      } @else {
+        <div class="results-empty">
+          @if (!store.selectedProviders().length) {
+            <strong>No providers selected.</strong>
+            <p>Add providers in the model manager to estimate workload costs.</p>
+          } @else {
+            <strong>No priced offers to calculate.</strong>
+            <p>Choose another model or enable alternate tiers.</p>
+          }
+        </div>
+      }
+    </div>
+  </div>
+</section>

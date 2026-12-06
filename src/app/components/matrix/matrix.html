@@ -1,0 +1,89 @@
+<section class="section" id="matrix">
+  <div class="section-head">
+    <div>
+      <span class="eyebrow">Comparison matrix</span>
+      <h2 class="section-title">All selected models, side by side</h2>
+      <p class="section-sub">
+        One row per model family, one column per provider. Each cell shows the
+        cheapest eligible offer, with input and output USD per 1M tokens.
+      </p>
+    </div>
+    <div class="matrix-key">
+      <span><i class="key-swatch key-swatch--cheap"></i> Cheapest blended</span>
+      <span><i class="key-swatch key-swatch--variant"></i> Non-standard variant</span>
+      @if (store.selectedProviders().length) {
+        <span class="matrix-note">Scroll horizontally →</span>
+      }
+    </div>
+  </div>
+
+  <div class="matrix-card card">
+    @if (store.selectedProviders().length) {
+      <div class="matrix-scroll">
+        <table class="matrix-table">
+          <thead>
+            <tr>
+              <th class="corner">Model</th>
+              @for (provider of store.selectedProviders(); track provider.id) {
+                <th>
+                  <span class="provider-dot" aria-hidden="true"></span>
+                  {{ shortProvider(provider) }}
+                </th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of store.matrixRows(); track row.family.id) {
+              <tr>
+                <th scope="row" class="row-head">
+                  <button
+                    type="button"
+                    class="row-model"
+                    (click)="store.selectFamily(row.family.id)"
+                    [class.active]="store.selectedFamily()?.id === row.family.id"
+                  >
+                    {{ row.family.shortName }}
+                  </button>
+                  <span class="row-meta">
+                    {{ row.family.offerCount }} offers · {{ row.family.providerCount }} providers
+                  </span>
+                </th>
+                @for (cell of row.cells; track cell.provider.id) {
+                  <td
+                    [class.cell-cheapest]="cell.isCheapest"
+                    [class.cell-empty]="!cell.offer"
+                    [attr.data-label]="shortProvider(cell.provider)"
+                    [title]="cellTitle(cell)"
+                  >
+                    @if (cell.offer; as offer) {
+                      <div class="cell-prices">
+                        <span><i>in</i>{{ formatPrice(offer.input) }}</span>
+                        <span><i>out</i>{{ formatPrice(offer.output) }}</span>
+                      </div>
+                      @if (offer.variant !== 'standard') {
+                        <span class="cell-variant">{{ offer.variantLabel }}</span>
+                      }
+                    } @else {
+                      <span class="cell-dash">—</span>
+                    }
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <div class="matrix-empty">
+        <strong>No providers selected.</strong>
+        <p>Add providers to compare their offers side by side.</p>
+      </div>
+    }
+  </div>
+  <p class="footnote">
+    Prices exclude spot, flex, TEE and region-specific tiers unless enabled in the
+    leaderboard. Cells select the lowest blended price for that provider; open details
+    in the leaderboard for cached pricing. Click a model name to jump to its offers.
+    AllModels cells include its 5.5% platform fee.
+  </p>
+</section>

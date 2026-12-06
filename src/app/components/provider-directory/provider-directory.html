@@ -1,0 +1,96 @@
+<section class="section" id="providers">
+  <div class="section-head">
+    <div>
+      <span class="eyebrow">Provider directory</span>
+      <h2 class="section-title">All {{ store.totalProviders() }} sources, accounted for</h2>
+      <p class="section-sub">
+        Machine-readable feeds are revalidated live from models.dev. Five providers
+        publish pricing only as HTML and are captured as verified snapshots with a
+        source link and date. Custom providers are entered manually. Hide any
+        provider to exclude it from comparisons.
+      </p>
+    </div>
+    <span class="badge badge--accent">
+      {{ store.selectedProviders().length }}/{{ store.totalProviders() }} shown
+    </span>
+  </div>
+
+  <div class="provider-grid">
+    @for (entry of store.providerDirectory(); track entry.provider.id) {
+      <article class="provider-card card" [class.provider-card--hidden]="!entry.selected">
+        <div class="provider-top">
+          <span class="provider-avatar" aria-hidden="true">{{ initials(entry.provider.name) }}</span>
+          <div class="provider-title">
+            <h3>{{ entry.provider.name }}</h3>
+            <span class="provider-kind">
+              <span
+                class="kind-dot"
+                [class.kind-dot--snapshot]="entry.provider.source === 'scraped'"
+                [class.kind-dot--custom]="entry.provider.source === 'custom'"
+              ></span>
+              {{ sourceLabel(entry.provider) }}
+            </span>
+          </div>
+          <span class="offer-count">{{ entry.offerCount }}<small>offers</small></span>
+        </div>
+
+        <div class="provider-feature">
+          @if (entry.featured; as featured) {
+            <span class="feature-label">Featured offer</span>
+            <span class="feature-name">{{ featured.modelName }}</span>
+            <div class="feature-prices">
+              <span><i>in</i><strong>{{ formatPrice(featured.input) }}</strong></span>
+              <span><i>out</i><strong>{{ formatPrice(featured.output) }}</strong></span>
+              <span><i>ctx</i><strong>{{ featured.context ? (featured.context / 1000000).toFixed(featured.context % 1000000 ? 1 : 0) + 'M' : '—' }}</strong></span>
+            </div>
+            @if (featured.note) {
+              <span class="feature-fee">{{ featured.note }}</span>
+            }
+          } @else {
+            <span class="feature-label">Listed top models</span>
+            <span class="feature-name feature-name--muted">No offers for the {{ store.defaultFamilies().length }} tracked families</span>
+            <p class="feature-note">
+              This provider’s {{ entry.offerCount }} offers are provider-specific builds
+              and remain available in the model manager.
+            </p>
+          }
+        </div>
+
+        <div class="provider-foot">
+          <span>Verified {{ formatDate(entry.provider.verifiedAt) }}</span>
+          <div class="provider-actions">
+            <button
+              type="button"
+              class="provider-toggle"
+              [class.provider-toggle--add]="!entry.selected"
+              (click)="store.toggleProvider(entry.provider.id)"
+              [attr.aria-pressed]="entry.selected"
+            >
+              {{ entry.selected ? 'Hide' : 'Show' }}
+            </button>
+            @if (entry.provider.apiUrl && entry.provider.apiUrl !== entry.provider.pricingUrl) {
+              <a
+                [href]="entry.provider.apiUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Pricing API"
+              >
+                API
+              </a>
+            }
+            <a
+              [href]="entry.provider.pricingUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Pricing
+              <svg viewBox="0 0 24 24" width="11" height="11" fill="none" aria-hidden="true">
+                <path d="M7 17 17 7M8 7h9v9" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </a>
+          </div>
+        </div>
+      </article>
+    }
+  </div>
+</section>
