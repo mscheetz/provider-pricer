@@ -1,18 +1,29 @@
 import {
   blendedPrice,
   DEFAULT_FAMILIES,
+  DEFAULT_PILL_FAMILY_IDS,
   detectCreator,
   detectModelVariant,
   detectVariant,
+  discoveredFamily,
   isAlternateOffer,
   matchFamily,
 } from './catalog';
 
 describe('family matching', () => {
   const cases: Array<[string, string, string]> = [
-    ['Claude Sonnet 5.5', 'anthropic/claude-sonnet-5-5', 'claude-sonnet-5.5'],
+    ['Claude Fable 5.1', 'anthropic/claude-fable-5-1', 'claude-fable-5.1'],
     ['Claude Fable 5.2', 'anthropic/claude-fable-5-2', 'claude-fable-5.2'],
     ['Claude Opus 5.5', 'anthropic/claude-opus-5-5', 'claude-opus-5.5'],
+    ['Claude Opus 5.6', 'anthropic/claude-opus-5-6', 'claude-opus-5.6'],
+    ['Claude Sonnet 5.5', 'anthropic/claude-sonnet-5-5', 'claude-sonnet-5.5'],
+    ['Claude Sonnet 5.6', 'anthropic/claude-sonnet-5-6', 'claude-sonnet-5.6'],
+    ['GPT-6.3 Astra', 'openai/gpt-6.3-astra', 'gpt-6.3'],
+    ['GPT-6 Astra', 'openai/gpt-6-astra', 'gpt-6'],
+    ['GPT-6 Sol', 'openai/gpt-6-sol', 'gpt-6'],
+    ['Gemini Helium', 'google/gemini-helium', 'gemini-helium'],
+    ['MiniMax-M4-Highspeed', 'minimax/minimax-m4-highspeed', 'minimax-m4'],
+    ['Muse Wonder Full', 'meta/muse-wonder-full', 'muse-wonder'],
     ['GPT-6.1 Sol', 'openai/gpt-6.1-sol', 'gpt-6.1'],
     ['GPT-6.1 Terra', 'openai-gpt-61-terra', 'gpt-6.1'],
     ['GPT-6.2 Sol', 'openai/gpt-6.2-sol', 'gpt-6.2'],
@@ -30,10 +41,12 @@ describe('family matching', () => {
     ['Qwen4 35B Abliterated', 'qwen4-35b-abliterated', 'qwen-4-35b-a3b'],
     ['Qwen4 35B A3B Uncensored', 'qwen4-35b-a3b-uncensored', 'qwen-4-35b-a3b'],
     ['Inkling 2 Mini', 'thinkingmachines/inkling-2-mini', 'inkling-2'],
+    ['DeepSeek V4.1 Flash 1214', 'deepseek-ai/DeepSeek-V4.1-Flash-1214', 'deepseek-v4.1-flash-1214'],
     ['DeepSeek V4.1 Flash 1017', 'deepseek-v4-1-flash-1017', 'deepseek-v4.1-flash-1017'],
     ['DeepSeek V4.1 Flash', 'deepseek-ai/DeepSeek-V4.1-Flash', 'deepseek-v4.1-flash'],
     ['GLM 5.3 Flash', 'z-ai/glm-5.3-flash', 'glm-5.3-flash'],
     ['GLM 5.3', 'z-ai/glm-5.3', 'glm-5.3'],
+    ['GLM 5.4', 'z-ai/glm-5.4', 'glm-5.4'],
     ['Hy4 flash', 'tencent/hy4-flash', 'hy4-flash'],
     ['MiniMax M3.1 Flash', 'minimax/minimax-m3.1-flash', 'minimax-m3.1-flash'],
   ];
@@ -66,8 +79,15 @@ describe('family matching', () => {
   });
 
   it('does not classify GPT-6.1 as GPT-6', () => {
-    expect(matchFamily('openai/gpt-6.1-sol', 'GPT-6.1 Sol')).not.toBeNull();
-    expect(matchFamily('openai/gpt-6-sol', 'GPT-6 Sol')).toBeNull();
+    expect(matchFamily('openai/gpt-6.1-sol', 'GPT-6.1 Sol')?.familyId).toBe(
+      'gpt-6.1',
+    );
+    expect(matchFamily('openai/gpt-6-sol', 'GPT-6 Sol')?.familyId).toBe(
+      'gpt-6',
+    );
+    expect(matchFamily('openai/gpt-6.3-astra', 'GPT-6.3 Astra')?.familyId).toBe(
+      'gpt-6.3',
+    );
   });
 
   it('keeps GPT-6.2 separate from GPT-6.1', () => {
@@ -79,29 +99,115 @@ describe('family matching', () => {
     );
   });
 
-  it('groups the default list by provider and model name', () => {
+  it('groups the curated family list by provider and model name', () => {
     expect(DEFAULT_FAMILIES.map((family) => family.id)).toEqual([
       'qwen-3.8',
       'qwen-4-35b-a3b',
+      'claude-fable-5.1',
       'claude-fable-5.2',
       'claude-opus-5.5',
+      'claude-opus-5.6',
       'claude-sonnet-5.5',
+      'claude-sonnet-5.6',
       'deepseek-v4.1-flash',
       'deepseek-v4.1-flash-1017',
+      'deepseek-v4.1-flash-1214',
       'gemini-4-carbon',
       'gemini-4-hydrogen',
       'gemini-4-neon',
+      'gemini-helium',
+      'muse-wonder',
       'minimax-m3.1-flash',
+      'minimax-m4',
       'kimi-k3',
       'kimi-k3.1-pro',
+      'gpt-6',
       'gpt-6.1',
       'gpt-6.2',
+      'gpt-6.3',
       'hy4-flash',
       'inkling-2',
       'grok-4.7',
       'glm-5.3',
       'glm-5.3-flash',
+      'glm-5.4',
     ]);
+  });
+
+  it('marks the top-15 leaderboard families as the default pills', () => {
+    expect(DEFAULT_PILL_FAMILY_IDS).toHaveLength(14);
+    expect(
+      DEFAULT_FAMILIES.filter((family) => family.isDefault).map(
+        (family) => family.id,
+      ),
+    ).toEqual([
+      'claude-fable-5.1',
+      'claude-fable-5.2',
+      'claude-opus-5.5',
+      'claude-sonnet-5.5',
+      'deepseek-v4.1-flash-1214',
+      'gemini-4-neon',
+      'gemini-helium',
+      'muse-wonder',
+      'minimax-m4',
+      'kimi-k3.1-pro',
+      'gpt-6',
+      'gpt-6.2',
+      'gpt-6.3',
+      'glm-5.4',
+    ]);
+    expect(new Set(DEFAULT_PILL_FAMILY_IDS)).toEqual(
+      new Set(
+        DEFAULT_FAMILIES.filter((family) => family.isDefault).map(
+          (family) => family.id,
+        ),
+      ),
+    );
+  });
+
+  it('keeps DeepSeek V4.1 Flash 1214 separate from 1017 and base Flash', () => {
+    expect(
+      matchFamily(
+        'deepseek-ai/DeepSeek-V4.1-Flash-1214',
+        'DeepSeek V4.1 Flash 1214',
+      )?.familyId,
+    ).toBe('deepseek-v4.1-flash-1214');
+    expect(
+      matchFamily(
+        'deepseek-v4.1-flash-1214-uncensored',
+        'DeepSeek V4.1 Flash 1214 Uncensored',
+      )?.familyId,
+    ).toBe('deepseek-v4.1-flash-1214');
+    expect(
+      matchFamily('deepseek-v4-1-flash-1017', 'DeepSeek V4.1 Flash 1017')
+        ?.familyId,
+    ).toBe('deepseek-v4.1-flash-1017');
+    expect(
+      matchFamily('deepseek-ai/DeepSeek-V4.1-Flash', 'DeepSeek V4.1 Flash')
+        ?.familyId,
+    ).toBe('deepseek-v4.1-flash');
+  });
+
+  it('uses a canonical id when the display name is ambiguous', () => {
+    expect(
+      discoveredFamily(
+        'abliteration-ai',
+        'abliterated-model-large-flash',
+        'Abliterated Model Large Flash',
+        'deepseek/deepseek-v4.1-flash-1017',
+      ),
+    ).toEqual({
+      familyId: 'deepseek-v4.1-flash-1017',
+      familyName: 'DeepSeek V4.1 Flash 1017',
+    });
+    expect(
+      discoveredFamily(
+        'abliteration-ai',
+        'abliterated-model-large-flash-v2',
+        'Abliterated Model Large Flash V2',
+        'deepseek/deepseek-v4.1-flash-1214',
+      ).familyId,
+    ).toBe('deepseek-v4.1-flash-1214');
   });
 
   it('does not put Qwen4 Max or Qwen 3.5 35B in the Qwen 4 35B family', () => {

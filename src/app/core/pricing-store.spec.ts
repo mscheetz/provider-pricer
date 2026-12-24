@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { PricingStore } from './pricing-store';
-import { DEFAULT_FAMILIES } from '../data/catalog';
+import { DEFAULT_FAMILIES, DEFAULT_PILL_FAMILY_IDS } from '../data/catalog';
 import type { PriceOffer, PriceSnapshot } from '../data/types';
 
 function offer(
@@ -15,10 +15,10 @@ function offer(
     providerId,
     providerName,
     modelId: id,
-    modelName: 'DeepSeek V4.1 Flash 1017',
-    canonicalId: 'deepseek/deepseek-v4.1-flash-1017',
-    familyId: 'deepseek-v4.1-flash-1017',
-    familyName: 'DeepSeek V4.1 Flash 1017',
+    modelName: 'GPT-6.3 Astra',
+    canonicalId: 'openai/gpt-6.3-astra',
+    familyId: 'gpt-6.3',
+    familyName: 'GPT-6.3',
     variant: 'standard',
     variantLabel: 'Standard',
     input,
@@ -162,25 +162,77 @@ describe('provider selection', () => {
   it('attributes the selected family to its creator', async () => {
     const store = await createStore();
     const family = store.availableFamilies().find(
-      (item) => item.id === 'deepseek-v4.1-flash-1017',
+      (item) => item.id === 'gpt-6.3',
     );
-    expect(family?.creator.name).toBe('DeepSeek');
+    expect(family?.creator.name).toBe('OpenAI');
     expect(
-      store.creatorOptions().some((creator) => creator.id === 'deepseek'),
+      store.creatorOptions().some((creator) => creator.id === 'openai'),
     ).toBe(true);
   });
 
-  it('migrates an older default selection to the current sorted defaults', async () => {
+  it('migrates an older untouched default selection to the leaderboard defaults', async () => {
+    const oldDefaults = ['claude-sonnet-5.5', 'gpt-6.1'];
+    localStorage.setItem(
+      'pp.defaultsFingerprint',
+      oldDefaults.join(','),
+    );
     localStorage.setItem(
       'pp.selectedFamilies',
-      JSON.stringify(['claude-sonnet-5.5', 'gpt-6.1']),
+      JSON.stringify(oldDefaults),
     );
+    localStorage.setItem('pp.selectedFamily', '"deepseek-v4.1-flash-1017"');
+
     const store = await createStore();
-    expect(store.selectedFamilyIds()).toEqual(
-      DEFAULT_FAMILIES.map((family) => family.id),
-    );
+    const expectedDefaults = [...DEFAULT_PILL_FAMILY_IDS];
+    expect(store.selectedFamilyIds()).toEqual(expectedDefaults);
     expect(store.selectedFamilyIds()).toContain('claude-fable-5.2');
     expect(store.selectedFamilyIds()).toContain('gpt-6.2');
+    expect(store.selectedFamilyIds()).not.toContain('gpt-6.1');
+    expect(store.selectedFamilyId()).toBe('gpt-6.3');
+  });
+
+  it('merges new default pills into a customized selection', async () => {
+    const oldDefaults = ['claude-sonnet-5.5', 'gpt-6.1'];
+    localStorage.setItem('pp.defaultsFingerprint', oldDefaults.join(','));
+    localStorage.setItem(
+      'pp.selectedFamilies',
+      JSON.stringify([...oldDefaults, 'qwen-3.8']),
+    );
+
+    const store = await createStore();
+    expect(store.selectedFamilyIds()).toContain('qwen-3.8');
+    expect(store.selectedFamilyIds()).toContain('gpt-6.1');
+    expect(store.selectedFamilyIds()).toContain('gpt-6.3');
+    expect(store.selectedFamilyIds()).toContain('claude-fable-5.1');
+  });
+
+  it('resets added pills back to the intelligence.ai defaults', async () => {
+    const store = await createStore();
+    expect(store.isDefaultSelection()).toBe(true);
+
+    store.addFamily('qwen-3.8');
+    expect(store.isDefaultSelection()).toBe(false);
+
+    store.resetFamilies();
+    expect(store.isDefaultSelection()).toBe(true);
+    expect(store.selectedFamilyIds()).toEqual([...DEFAULT_PILL_FAMILY_IDS]);
+    expect(store.selectedFamilyIds()).not.toContain('qwen-3.8');
+    expect(store.selectedFamilyId()).toBe('gpt-6.3');
+  });
+
+  it('orders default pills by leaderboard rank, then added models alphabetically', async () => {
+    const store = await createStore();
+    expect(store.selectedFamilies().map((family) => family.id)).toEqual([
+      ...DEFAULT_PILL_FAMILY_IDS,
+    ]);
+
+    store.addFamily('qwen-3.8');
+    store.addFamily('gpt-6.1');
+    expect(store.selectedFamilies().map((family) => family.id)).toEqual([
+      ...DEFAULT_PILL_FAMILY_IDS,
+      'gpt-6.1',
+      'qwen-3.8',
+    ]);
   });
 });
 
@@ -358,6 +410,31 @@ describe('custom providers', () => {
         .customProviders()
         .find((item) => item.provider.id === result?.providerId)?.offers,
     ).toHaveLength(2);
+  });
+
+  it('sorts provider options alphabetically, including custom providers', async () => {
+    const store = await createStore();
+    store.addCustomProvider(
+      {
+        name: 'Aardvark AI',
+        url: 'aardvark.example',
+        pricingUrl: 'aardvark.example/pricing',
+      },
+      {
+        modelName: 'GPT-6.3 Astra',
+        input: 1,
+        output: 2,
+        cacheRead: null,
+        cacheWrite: null,
+        context: null,
+        note: null,
+      },
+    );
+    expect(store.providerOptions().map((provider) => provider.name)).toEqual([
+      'Aardvark AI',
+      'Alpha AI',
+      'Beta Labs',
+    ]);
   });
 
   it('deletes a custom provider and all of its offers', async () => {

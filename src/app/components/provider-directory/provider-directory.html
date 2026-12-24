@@ -5,9 +5,10 @@
       <h2 class="section-title">All {{ store.totalProviders() }} sources, accounted for</h2>
       <p class="section-sub">
         Machine-readable feeds are revalidated live from models.dev. Five providers
-        publish pricing only as HTML and are captured as verified snapshots with a
-        source link and date. Custom providers are entered manually. Hide any
-        provider to exclude it from comparisons.
+        publish pricing only as HTML, and OpenUncensored exposes a public JSON
+        models API; these are captured as verified snapshots with a source link
+        and date. Custom providers are entered manually. Hide any provider to
+        exclude it from comparisons.
       </p>
     </div>
     <span class="badge badge--accent">
@@ -41,14 +42,14 @@
             <div class="feature-prices">
               <span><i>in</i><strong>{{ formatPrice(featured.input) }}</strong></span>
               <span><i>out</i><strong>{{ formatPrice(featured.output) }}</strong></span>
-              <span><i>ctx</i><strong>{{ featured.context ? (featured.context / 1000000).toFixed(featured.context % 1000000 ? 1 : 0) + 'M' : '—' }}</strong></span>
+              <span><i>ctx</i><strong>{{ formatContext(featured.context) }}</strong></span>
             </div>
             @if (featured.note) {
               <span class="feature-fee">{{ featured.note }}</span>
             }
           } @else {
             <span class="feature-label">Listed top models</span>
-            <span class="feature-name feature-name--muted">No offers for the {{ store.defaultFamilies().length }} tracked families</span>
+            <span class="feature-name feature-name--muted">No offers for the {{ store.defaultFamilies().length }} default families</span>
             <p class="feature-note">
               This provider’s {{ entry.offerCount }} offers are provider-specific builds
               and remain available in the model manager.

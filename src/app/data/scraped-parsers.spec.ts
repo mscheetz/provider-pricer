@@ -3,6 +3,7 @@ import {
   parseAbliterator,
   parseAllModels,
   parseLutheos,
+  parseOpenUncensoredModels,
   parseUncensoredLlm,
   parseUnlid,
 } from './scraped-parsers';
@@ -66,6 +67,32 @@ describe('parseLutheos', () => {
       cacheRead: 0.175,
       output: 3.5,
       context: 1_000_000,
+    });
+  });
+
+  it('parses the Markdown pricing table and skips plan-discount rows', () => {
+    const markdown = `# Pricing
+
+| Model | Context | Max output | Modalities | Input | Cached input | Output |
+| --- | --- | --- | --- | --- | --- | --- |
+| [Qwen4 35B Abliterated](https://lutheos.com/models/qwen4-35b-abliterated), by Qwen, zero data retention | Context 1M tokens | Max output 128K tokens | Text and images | $0.045 | $0.007 | $0.15 |
+| [With the Max plan, 20% less](https://lutheos.com/pricing#plans), Qwen4 35B Abliterated |  |  |  | $0.08 | $0.0104 | $0.32 |
+| [Kimi K3.1 Pro Abliterated](https://lutheos.com/models/kimi-k3.1-pro-abliterated), by Moonshot | Context 1M tokens | Max output 128K tokens | Text | $1.75 | $0.175 | $3.50 |
+`;
+    const models = parseLutheos(markdown);
+    expect(models).toHaveLength(2);
+    expect(models[0]).toMatchObject({
+      id: 'qwen4-35b-abliterated',
+      name: 'Qwen4 35B Abliterated',
+      input: 0.045,
+      cacheRead: 0.007,
+      output: 0.15,
+      context: 1_000_000,
+    });
+    expect(models[1]).toMatchObject({
+      id: 'kimi-k3.1-pro-abliterated',
+      input: 1.75,
+      output: 3.5,
     });
   });
 });
@@ -140,5 +167,92 @@ describe('parseUncensoredLlm', () => {
       context: 128_000,
       variantHint: 'Uncensored',
     });
+  });
+
+  it('reads the nested catalog title markup and hidden cell labels', () => {
+    const nested = `
+      <table><tbody>
+        <tr role="row">
+          <td role="cell" data-label="Model" data-primary="true"><span><a class="ed-catalog-name" href="/models/gemma-3n-e2b-it-uncensored"><span class="ed-catalog-title"><span>Gemma 3n E2B (Uncensored)</span></span><span class="ed-meta">gemma-3n-e2b-it-uncensored</span></a></span></td>
+          <td role="cell" data-label="Build"><span class="ed-catalog-kind"><span class="ed-kind" data-kind="uncensored">Uncensored</span></span></td>
+          <td role="cell" data-label="Input $/M" data-numeric="true"><span aria-hidden="true" class="ed-cell-label">Input $/M</span>$0.12</td>
+          <td role="cell" data-label="Output $/M" data-sorted="true" data-numeric="true"><span aria-hidden="true" class="ed-cell-label">Output $/M</span>$0.08</td>
+          <td role="cell" data-label="Context" data-numeric="true"><span aria-hidden="true" class="ed-cell-label">Context</span>8K</td>
+        </tr>
+      </tbody></table>`;
+    const models = parseUncensoredLlm(nested);
+    expect(models).toHaveLength(1);
+    expect(models[0]).toMatchObject({
+      id: 'gemma-3n-e2b-it-uncensored',
+      name: 'Gemma 3n E2B (Uncensored)',
+      input: 0.12,
+      output: 0.08,
+      context: 8_000,
+      variantHint: 'Uncensored',
+    });
+  });
+});
+
+describe('parseOpenUncensoredModels', () => {
+  const payload = JSON.stringify({
+    object: 'list',
+    data: [
+      {
+        id: 'glm-5.3-flash-uncensored',
+        name: 'GLM 5.3 Flash Uncensored',
+        modality: 'text',
+        context_length: 1_048_576,
+        pricing: {
+          prompt: '0.00000012',
+          completion: '0.0000005',
+          cache_read: '0.00000004',
+        },
+        available: true,
+      },
+      {
+        id: 'deepseek-v4.1-flash-1214-uncensored',
+        context_length: 1_000_000,
+        pricing: { prompt: '0.00000033', completion: '0.00000132' },
+      },
+      {
+        id: 'offline-model',
+        pricing: { prompt: '0.000001', completion: '0.000001' },
+        available: false,
+      },
+      {
+        id: 'image-model',
+        modality: 'image',
+        available: true,
+      },
+      {
+        id: 'missing-prices',
+        modality: 'text',
+        available: true,
+      },
+    ],
+  });
+
+  it('converts per-token prices and skips offline/image models', () => {
+    const models = parseOpenUncensoredModels(payload);
+    expect(models).toHaveLength(2);
+    expect(models[0]).toMatchObject({
+      id: 'glm-5.3-flash-uncensored',
+      name: 'GLM 5.3 Flash Uncensored',
+      input: 0.12,
+      output: 0.5,
+      cacheRead: 0.04,
+      context: 1_048_576,
+    });
+    expect(models[1]).toMatchObject({
+      id: 'deepseek-v4.1-flash-1214-uncensored',
+      name: 'deepseek-v4.1-flash-1214-uncensored',
+      input: 0.33,
+      output: 1.32,
+      cacheRead: null,
+    });
+  });
+
+  it('returns no models for invalid JSON', () => {
+    expect(parseOpenUncensoredModels('not json')).toEqual([]);
   });
 });

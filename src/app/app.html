@@ -144,7 +144,67 @@
           Models
           <span class="count">{{ store.selectedFamilies().length }}/{{ store.availableFamilies().length }}</span>
         </span>
+        <div class="modelbar-search">
+          <label class="model-search-field">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true">
+              <circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.7" />
+              <path d="m16 16 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+            </svg>
+            <input
+              type="search"
+              placeholder="Search models or creators…"
+              [value]="modelQuery()"
+              (input)="setModelQuery($any($event.target).value)"
+              (keydown.escape)="clearModelQuery()"
+              aria-label="Search models or creators"
+            />
+            @if (modelQuery()) {
+              <button
+                type="button"
+                class="model-search-clear"
+                (click)="clearModelQuery()"
+                aria-label="Clear model search"
+              >×</button>
+            }
+          </label>
+          @if (modelQuery().trim()) {
+            <div class="model-search-panel" role="listbox" aria-label="Model search results">
+              @if (modelSearchResults().length) {
+                @for (family of modelSearchResults(); track family.id) {
+                  <button
+                    type="button"
+                    class="model-search-result"
+                    role="option"
+                    [attr.aria-selected]="family.selected"
+                    (click)="chooseModelSearchResult(family.id)"
+                  >
+                    <span class="msr-text">
+                      <strong>{{ family.name }}</strong>
+                      <span>{{ family.creator.name }} · {{ family.offerCount }} offers</span>
+                    </span>
+                    <span class="msr-action">{{ family.selected ? 'Open' : 'Add' }}</span>
+                  </button>
+                }
+              } @else {
+                <div class="model-search-empty">
+                  <strong>No models match “{{ modelQuery().trim() }}”.</strong>
+                  <span>Try a partial model name or a creator such as Alibaba.</span>
+                </div>
+              }
+            </div>
+          }
+        </div>
         <div class="modelbar-actions">
+          @if (!store.isDefaultSelection()) {
+            <button
+              type="button"
+              class="modelbar-add modelbar-reset"
+              (click)="store.resetFamilies()"
+              title="Remove added model pills and restore the top 15 defaults from intelligence.ai"
+            >
+              Reset to defaults
+            </button>
+          }
           <button type="button" class="modelbar-add" (click)="openManager('models')">
             <span aria-hidden="true">+</span> Add model
           </button>
@@ -191,6 +251,15 @@
           + Add model
         </button>
       </div>
+      <p class="modelbar-note">
+        Default pills represent the top 15 of the
+        <a
+          href="https://intelligence.ai/leaderboard/code/fullstack"
+          target="_blank"
+          rel="noopener noreferrer"
+        >Website (Fullstack, Agentic) leaderboard from intelligence.ai</a>.
+        GPT-6.2 Astra and Sol share one pill.
+      </p>
     </section>
 
     <app-leaderboard />

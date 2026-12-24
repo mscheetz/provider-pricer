@@ -23,10 +23,10 @@ const snapshot: PriceSnapshot = {
       providerId: 'test-provider',
       providerName: 'Test Provider',
       modelId: 'test-model',
-      modelName: 'DeepSeek V4.1 Flash 1017',
-      canonicalId: 'deepseek/deepseek-v4.1-flash-1017',
-      familyId: 'deepseek-v4.1-flash-1017',
-      familyName: 'DeepSeek V4.1 Flash 1017',
+      modelName: 'GPT-6.3 Astra',
+      canonicalId: 'openai/gpt-6.3-astra',
+      familyId: 'gpt-6.3',
+      familyName: 'GPT-6.3',
       variant: 'standard',
       variantLabel: 'Standard',
       input: 2,
@@ -75,7 +75,12 @@ describe('App', () => {
       'Every token has a price',
     );
     expect(compiled.textContent).toContain('Test Provider');
-    expect(compiled.textContent).toContain('DeepSeek V4.1 Flash 1017');
+    expect(compiled.textContent).toContain('GPT-6.3 Astra');
     expect(compiled.textContent).toContain('$2.00');
+    const noteLink = compiled.querySelector('.modelbar-note a');
+    expect(noteLink?.getAttribute('href')).toBe(
+      'https://intelligence.ai/leaderboard/code/fullstack',
+    );
+    expect(noteLink?.textContent).toContain('Website (Fullstack, Agentic)');
   });
 });

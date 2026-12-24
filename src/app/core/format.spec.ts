@@ -1,4 +1,5 @@
 import {
+  formatContext,
   formatDateTime,
   formatTime,
   localIsoString,
@@ -29,5 +30,16 @@ describe('local snapshot timestamps', () => {
 
   it('resolves a timezone label', () => {
     expect(localTimeZone().length).toBeGreaterThan(0);
+  });
+});
+
+describe('context formatting', () => {
+  it('trims trailing .0 on million contexts', () => {
+    expect(formatContext(1_000_000)).toBe('1M');
+    expect(formatContext(1_048_576)).toBe('1M');
+    expect(formatContext(1_500_000)).toBe('1.5M');
+    expect(formatContext(2_097_152)).toBe('2.1M');
+    expect(formatContext(262_144)).toBe('262K');
+    expect(formatContext(null)).toBe('—');
   });
 });

@@ -16,6 +16,7 @@ import {
   type PricingImportResult,
 } from '../../core/pricing-import';
 import { matchFamily } from '../../data/catalog';
+import { matchesModelSearch } from '../../core/model-search';
 import { formatPrice } from '../../core/format';
 import type { ProviderInfo } from '../../data/types';
 
@@ -90,7 +91,7 @@ export class ModelManager {
   }
 
   protected readonly filtered = computed(() => {
-    const query = this.query().trim().toLowerCase();
+    const query = this.query().trim();
     const creator = this.creator();
     const selected = new Set(this.store.selectedFamilyIds());
     return this.store
@@ -98,16 +99,19 @@ export class ModelManager {
       .filter((family) => {
         if (creator !== 'all' && family.creator.id !== creator) return false;
         if (!query) return true;
-        return (
-          family.name.toLowerCase().includes(query) ||
-          family.shortName.toLowerCase().includes(query) ||
-          family.creator.name.toLowerCase().includes(query)
-        );
+        return matchesModelSearch(query, [
+          family.name,
+          family.shortName,
+          family.id,
+          family.creator.name,
+          family.creator.id,
+        ]);
       })
       .map((family) => ({
         ...family,
         selected: selected.has(family.id),
-      }));
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
   });
 
   protected readonly selectedCount = computed(
@@ -211,7 +215,8 @@ export class ModelManager {
 
   protected sourceLabel(provider: ProviderInfo): string {
     if (provider.source === 'custom') return 'Custom entry';
-    return provider.source === 'models.dev' ? 'Live feed' : 'Snapshot';
+    if (provider.source === 'models.dev') return 'Live feed';
+    return provider.apiUrl ? 'Snapshot API' : 'Snapshot';
   }
 
   protected startCustomProvider(): void {
