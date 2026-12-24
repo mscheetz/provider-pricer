@@ -51,13 +51,18 @@
             </svg>
             <input
               type="search"
-              placeholder="Search models…"
+              placeholder="Search models or creators…"
               [value]="query()"
               (input)="setQuery($any($event.target).value)"
-              aria-label="Search models"
+              aria-label="Search models or creators"
             />
           </label>
-          <button type="button" class="btn reset-btn" (click)="reset()">Reset</button>
+          <button
+            type="button"
+            class="btn reset-btn"
+            (click)="reset()"
+            title="Remove added model pills and restore the top 15 defaults from intelligence.ai"
+          >Reset</button>
         </div>
 
         <div class="creator-filter">

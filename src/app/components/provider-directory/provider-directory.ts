@@ -1,6 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { PricingStore } from '../../core/pricing-store';
-import { formatDate, formatPrice } from '../../core/format';
+import { formatContext, formatDate, formatPrice } from '../../core/format';
 import type { ProviderInfo } from '../../data/types';
 
 @Component({
@@ -12,6 +12,7 @@ export class ProviderDirectory {
   protected readonly store = inject(PricingStore);
   protected readonly formatPrice = formatPrice;
   protected readonly formatDate = formatDate;
+  protected readonly formatContext = formatContext;
 
   protected initials(name: string): string {
     return name
@@ -25,6 +26,7 @@ export class ProviderDirectory {
 
   protected sourceLabel(provider: ProviderInfo): string {
     if (provider.source === 'custom') return 'Custom entry';
-    return provider.source === 'models.dev' ? 'Live feed' : 'Snapshot';
+    if (provider.source === 'models.dev') return 'Live feed';
+    return provider.apiUrl ? 'Snapshot API' : 'Snapshot';
   }
 }

@@ -123,6 +123,16 @@ export const PROVIDERS: ProviderInfo[] = [
     verifiedAt: '',
     live: true,
   },
+  {
+    id: 'openuncensored',
+    name: 'OpenUncensored',
+    url: 'https://openuncensored.com/',
+    pricingUrl: 'https://openuncensored.com/models',
+    apiUrl: 'https://api.openuncensored.com/v1/models',
+    source: 'scraped',
+    verifiedAt: '',
+    live: false,
+  },
 ];
 
 /** models.dev provider slugs used by the live refresh path. */
@@ -161,12 +171,40 @@ function family(
       shortName,
       description,
       defaultVariant,
-      isDefault: true,
+      isDefault: false,
     },
     pattern,
     rawPattern,
   };
 }
+
+/** Leaderboard used for the default model pills. */
+export const INTELLIGENCE_FULLSTACK_LEADERBOARD_URL =
+  'https://intelligence.ai/leaderboard/code/fullstack';
+
+/**
+ * Top 15 from intelligence.ai's Website (Fullstack, Agentic) leaderboard.
+ * GPT-6.2 Astra (#4) and GPT-6.2 Sol (#15) share one family pill, so the 15
+ * ranked entries map to 14 default pills.
+ */
+export const DEFAULT_PILL_FAMILY_IDS = [
+  'gpt-6.3',
+  'claude-fable-5.2',
+  'claude-opus-5.5',
+  'gpt-6.2',
+  'gemini-helium',
+  'claude-sonnet-5.5',
+  'minimax-m4',
+  'deepseek-v4.1-flash-1214',
+  'gpt-6',
+  'kimi-k3.1-pro',
+  'glm-5.4',
+  'muse-wonder',
+  'gemini-4-neon',
+  'claude-fable-5.1',
+] as const;
+
+const DEFAULT_PILL_SET = new Set<string>(DEFAULT_PILL_FAMILY_IDS);
 
 /**
  * Order matters: more specific families (1017, Flash) must be tested before
@@ -180,6 +218,14 @@ export const DEFAULT_FAMILY_RULES: FamilyRule[] = [
     'Anthropic’s balanced frontier model.',
     'standard',
     /claudesonnet55/,
+  ),
+  family(
+    'claude-fable-5.1',
+    'Claude Fable 5.1',
+    'Fable 5.1',
+    'Anthropic’s Fable 5.1 creative-reasoning model.',
+    'standard',
+    /claudefable51/,
   ),
   family(
     'claude-fable-5.2',
@@ -196,6 +242,39 @@ export const DEFAULT_FAMILY_RULES: FamilyRule[] = [
     'Anthropic’s Opus 5.5 flagship.',
     'standard',
     /claudeopus55/,
+  ),
+  family(
+    'claude-opus-5.6',
+    'Claude Opus 5.6',
+    'Opus 5.6',
+    'Anthropic’s Opus 5.6 flagship.',
+    'standard',
+    /claudeopus56/,
+  ),
+  family(
+    'claude-sonnet-5.6',
+    'Claude Sonnet 5.6',
+    'Sonnet 5.6',
+    'Anthropic’s Sonnet 5.6 balanced frontier model.',
+    'standard',
+    /claudesonnet56/,
+  ),
+  family(
+    'gpt-6.3',
+    'GPT-6.3',
+    'GPT-6.3',
+    'OpenAI’s GPT-6.3 family — Astra variant.',
+    'astra',
+    /gpt63/,
+  ),
+  family(
+    'gpt-6',
+    'GPT-6',
+    'GPT-6',
+    'OpenAI’s GPT-6 family — Astra, Luna and Sol variants.',
+    // Astra is the top-ranked variant; Luna and Sol are in the picker.
+    'astra',
+    /gpt6(?!\d)/,
   ),
   family(
     'gpt-6.1',
@@ -248,6 +327,14 @@ export const DEFAULT_FAMILY_RULES: FamilyRule[] = [
     /gemini4neon/,
   ),
   family(
+    'gemini-helium',
+    'Gemini Helium',
+    'Gemini Helium',
+    'Google’s Gemini Helium model.',
+    'standard',
+    /geminihelium/,
+  ),
+  family(
     'kimi-k3',
     'Kimi K3',
     'Kimi K3',
@@ -293,12 +380,20 @@ export const DEFAULT_FAMILY_RULES: FamilyRule[] = [
     /deepseekv41flash1017/,
   ),
   family(
+    'deepseek-v4.1-flash-1214',
+    'DeepSeek V4.1 Flash 1214',
+    'V4.1 Flash 1214',
+    'The December 14 DeepSeek V4.1 Flash update.',
+    'standard',
+    /deepseekv41flash1214/,
+  ),
+  family(
     'deepseek-v4.1-flash',
     'DeepSeek V4.1 Flash',
     'V4.1 Flash',
     'DeepSeek’s low-cost frontier flash model.',
     'standard',
-    /deepseekv41flash(?!1017)/,
+    /deepseekv41flash(?!1017|1214)/,
   ),
   family(
     'glm-5.3-flash',
@@ -317,6 +412,14 @@ export const DEFAULT_FAMILY_RULES: FamilyRule[] = [
     /glm53(?!flash)/,
   ),
   family(
+    'glm-5.4',
+    'GLM 5.4',
+    'GLM 5.4',
+    'Z.ai’s newer GLM 5.4 open-weight model.',
+    'standard',
+    /glm54/,
+  ),
+  family(
     'hy4-flash',
     'Hy4 Flash',
     'Hy4 Flash',
@@ -331,6 +434,22 @@ export const DEFAULT_FAMILY_RULES: FamilyRule[] = [
     'MiniMax’s multimodal coding model.',
     'standard',
     /minimaxm31flash/,
+  ),
+  family(
+    'minimax-m4',
+    'MiniMax M4',
+    'MiniMax M4',
+    'MiniMax’s M4 model.',
+    'standard',
+    /minimaxm4/,
+  ),
+  family(
+    'muse-wonder',
+    'Muse Wonder',
+    'Muse Wonder',
+    'Meta’s Muse Wonder model.',
+    'standard',
+    /musewonder/,
   ),
   family(
     'grok-4.7',
@@ -353,6 +472,7 @@ const DEFAULT_FAMILY_PROVIDERS: Array<[RegExp, string]> = [
   [/^glm-/, 'Z.ai'],
   [/^hy4-/, 'Tencent'],
   [/^minimax-/, 'MiniMax'],
+  [/^muse-/, 'Meta'],
   [/^grok-/, 'xAI'],
 ];
 
@@ -370,12 +490,17 @@ function defaultFamilyProvider(familyId: string): string {
  */
 export const DEFAULT_FAMILIES: FamilyDefinition[] = DEFAULT_FAMILY_RULES.map(
   (rule) => rule.family,
-).sort((a, b) => {
-  const provider = defaultFamilyProvider(a.id).localeCompare(
-    defaultFamilyProvider(b.id),
-  );
-  return provider || a.name.localeCompare(b.name);
-});
+)
+  .sort((a, b) => {
+    const provider = defaultFamilyProvider(a.id).localeCompare(
+      defaultFamilyProvider(b.id),
+    );
+    return provider || a.name.localeCompare(b.name);
+  })
+  .map((family) => ({
+    ...family,
+    isDefault: DEFAULT_PILL_SET.has(family.id),
+  }));
 
 export function normalizeMatchText(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -446,6 +571,15 @@ const MODEL_VARIANT_RULES: Record<
   string,
   Array<{ key: string; label: string; pattern: RegExp }>
 > = {
+  'gpt-6.3': [
+    { key: 'astra', label: 'Astra', pattern: /astra/ },
+    { key: 'sol', label: 'Sol', pattern: /sol/ },
+  ],
+  'gpt-6': [
+    { key: 'astra', label: 'Astra', pattern: /astra/ },
+    { key: 'luna', label: 'Luna', pattern: /luna/ },
+    { key: 'sol', label: 'Sol', pattern: /sol/ },
+  ],
   'gpt-6.1': [
     { key: 'terra', label: 'Terra', pattern: /terra/ },
     { key: 'sol', label: 'Sol', pattern: /sol/ },
@@ -493,7 +627,9 @@ export function discoveredFamily(
   modelName: string,
   canonicalId: string | null,
 ): { familyId: string; familyName: string } {
-  const matched = matchFamily(modelId, modelName);
+  const matched =
+    matchFamily(modelId, modelName) ??
+    (canonicalId ? matchFamily(canonicalId, canonicalId) : null);
   if (matched) return matched;
   if (canonicalId) {
     const name = canonicalId.split('/').pop() ?? canonicalId;
@@ -575,24 +711,34 @@ const CREATOR_NAMES: Record<string, string> = {
 /** Known creators for the 14 curated model families. */
 const FAMILY_CREATORS: Record<string, string> = {
   'claude-sonnet-5.5': 'anthropic',
+  'claude-fable-5.1': 'anthropic',
   'claude-fable-5.2': 'anthropic',
   'claude-opus-5.5': 'anthropic',
+  'claude-opus-5.6': 'anthropic',
+  'claude-sonnet-5.6': 'anthropic',
+  'gpt-6': 'openai',
   'gpt-6.1': 'openai',
   'gpt-6.2': 'openai',
+  'gpt-6.3': 'openai',
   'kimi-k3.1-pro': 'moonshotai',
   'gemini-4-neon': 'google',
   'gemini-4-carbon': 'google',
   'gemini-4-hydrogen': 'google',
+  'gemini-helium': 'google',
   'kimi-k3': 'moonshotai',
   'qwen-3.8': 'alibaba',
   'qwen-4-35b-a3b': 'alibaba',
   'inkling-2': 'thinkingmachines',
   'deepseek-v4.1-flash-1017': 'deepseek',
+  'deepseek-v4.1-flash-1214': 'deepseek',
   'deepseek-v4.1-flash': 'deepseek',
   'glm-5.3-flash': 'zhipuai',
   'glm-5.3': 'zhipuai',
+  'glm-5.4': 'zhipuai',
   'hy4-flash': 'tencent',
   'minimax-m3.1-flash': 'minimax',
+  'minimax-m4': 'minimax',
+  'muse-wonder': 'meta',
   'grok-4.7': 'xai',
 };
 

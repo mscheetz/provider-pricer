@@ -39,7 +39,11 @@ export function formatContext(value: number | null | undefined): string {
   if (!value) return '—';
   if (value >= 1_000_000) {
     const millions = value / 1_000_000;
-    return `${millions >= 10 ? Math.round(millions) : millions.toFixed(millions % 1 ? 1 : 0)}M`;
+    const rounded =
+      millions >= 10
+        ? String(Math.round(millions))
+        : millions.toFixed(millions % 1 ? 1 : 0);
+    return `${rounded.replace(/\.0$/, '')}M`;
   }
   if (value >= 1_000) return `${Math.round(value / 1_000)}K`;
   return value.toLocaleString('en-US');

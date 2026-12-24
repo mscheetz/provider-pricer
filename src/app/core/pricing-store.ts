@@ -2,6 +2,7 @@ import { computed, Injectable, signal } from '@angular/core';
 import {
   blendedPrice,
   DEFAULT_FAMILIES,
+  DEFAULT_PILL_FAMILY_IDS,
   cheapestOffer,
   detectCreator,
   detectModelVariant,
@@ -29,9 +30,8 @@ import {
 import { localIsoString, localTimeZone } from './format';
 
 const STORAGE_DEFAULTS_FINGERPRINT = 'pp.defaultsFingerprint';
-const DEFAULTS_FINGERPRINT = DEFAULT_FAMILIES.map((family) => family.id).join(
-  ',',
-);
+const DEFAULT_ACTIVE_FAMILY = DEFAULT_PILL_FAMILY_IDS[0];
+const DEFAULTS_FINGERPRINT = DEFAULT_PILL_FAMILY_IDS.join(',');
 
 export interface FamilyOption {
   id: string;
@@ -117,7 +117,7 @@ function writeStorage(key: string, value: unknown): void {
 }
 
 function defaultSelection(): string[] {
-  return DEFAULT_FAMILIES.map((family) => family.id);
+  return DEFAULT_PILL_FAMILY_IDS.map((id) => String(id));
 }
 
 function defaultProviderSelection(): string[] {
@@ -150,7 +150,7 @@ export class PricingStore {
     readStorage(STORAGE_SELECTED, defaultSelection()),
   );
   readonly selectedFamilyId = signal<string>(
-    readStorage(STORAGE_ACTIVE, 'deepseek-v4.1-flash-1017'),
+    readStorage(STORAGE_ACTIVE, DEFAULT_ACTIVE_FAMILY),
   );
   readonly selectedProviderIds = signal<string[]>(
     readStorage(STORAGE_PROVIDERS, defaultProviderSelection()),
@@ -191,11 +191,13 @@ export class PricingStore {
       counts.set(offer.providerId, (counts.get(offer.providerId) ?? 0) + 1);
     }
     const selected = new Set(this.selectedProviderIds());
-    return this.providers().map((provider) => ({
-      ...provider,
-      offerCount: counts.get(provider.id) ?? 0,
-      selected: selected.has(provider.id),
-    }));
+    return this.providers()
+      .map((provider) => ({
+        ...provider,
+        offerCount: counts.get(provider.id) ?? 0,
+        selected: selected.has(provider.id),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
   });
   readonly selectedProviders = computed<ProviderInfo[]>(() => {
     const selected = new Set(this.selectedProviderIds());
@@ -206,17 +208,27 @@ export class PricingStore {
     () => this.snapshot()?.generatedAtLocal ?? this.snapshot()?.generatedAt ?? null,
   );
 
-  readonly defaultFamilies = computed<FamilyDefinition[]>(() => {
+  /** All curated family definitions, including non-default families. */
+  readonly curatedFamilies = computed<FamilyDefinition[]>(() => {
     const families = this.snapshot()?.families ?? DEFAULT_FAMILIES;
     const map = new Map(families.map((family) => [family.id, family]));
     return DEFAULT_FAMILIES.map((fallback) => {
       const definition = map.get(fallback.id);
-      // Keep the compiled-in flagship pick; the snapshot is regenerated from it.
+      // Keep the compiled-in flagship pick and default-pill flag; the snapshot
+      // is regenerated from the same catalog.
       return definition
-        ? { ...definition, defaultVariant: fallback.defaultVariant }
+        ? {
+            ...definition,
+            defaultVariant: fallback.defaultVariant,
+            isDefault: fallback.isDefault,
+          }
         : fallback;
     });
   });
+
+  readonly defaultFamilies = computed<FamilyDefinition[]>(() =>
+    this.curatedFamilies().filter((family) => family.isDefault),
+  );
 
   readonly availableFamilies = computed<FamilyOption[]>(() => {
     const stats = new Map<
@@ -247,7 +259,7 @@ export class PricingStore {
     }
 
     const defaults = new Map(
-      this.defaultFamilies().map((family) => [family.id, family]),
+      this.curatedFamilies().map((family) => [family.id, family]),
     );
     const defaultOrder = new Map(
       DEFAULT_FAMILIES.map((family, index) => [family.id, index]),
@@ -274,8 +286,8 @@ export class PricingStore {
       };
     });
 
-    // Make sure all default families remain visible even when a feed is empty.
-    for (const family of this.defaultFamilies()) {
+    // Make sure all curated families remain visible even when a feed is empty.
+    for (const family of this.curatedFamilies()) {
       if (!options.some((option) => option.id === family.id)) {
         options.push({
           id: family.id,
@@ -283,7 +295,7 @@ export class PricingStore {
           shortName: family.shortName,
           description: family.description,
           defaultVariant: family.defaultVariant,
-          isDefault: true,
+          isDefault: family.isDefault,
           offerCount: 0,
           providerCount: 0,
           creator: detectCreator(family.id, family.name, null),
@@ -320,6 +332,15 @@ export class PricingStore {
     });
   });
 
+  readonly isDefaultSelection = computed(() => {
+    const defaults = defaultSelection();
+    const selected = this.selectedFamilyIds();
+    return (
+      defaults.length === selected.length &&
+      defaults.every((id) => selected.includes(id))
+    );
+  });
+
   readonly selectedFamilies = computed<FamilyOption[]>(() => {
     const lookup = new Map(
       this.availableFamilies().map((family) => [family.id, family]),
@@ -327,15 +348,23 @@ export class PricingStore {
     const families = this.selectedFamilyIds()
       .map((id) => lookup.get(id))
       .filter((family): family is FamilyOption => Boolean(family));
-    // Default order is provider first, then model name. Re-adding a family from
-    // the manager therefore falls back into its provider group.
+    // Default pills follow the intelligence.ai top-15 rank order; any
+    // user-added models follow alphabetically by model name.
+    const defaultOrder = new Map<string, number>(
+      DEFAULT_PILL_FAMILY_IDS.map((id, index): [string, number] => [
+        id,
+        index,
+      ]),
+    );
     return families.sort((a, b) => {
-      const aOther = a.creator.id === 'other';
-      const bOther = b.creator.id === 'other';
-      if (aOther !== bOther) return aOther ? 1 : -1;
+      const aRank = defaultOrder.get(a.id);
+      const bRank = defaultOrder.get(b.id);
+      if (aRank !== undefined && bRank !== undefined) return aRank - bRank;
+      if (aRank !== undefined) return -1;
+      if (bRank !== undefined) return 1;
       return (
-        a.creator.name.localeCompare(b.creator.name) ||
-        a.name.localeCompare(b.name)
+        a.name.localeCompare(b.name) ||
+        a.creator.name.localeCompare(b.creator.name)
       );
     });
   });
@@ -606,6 +635,9 @@ export class PricingStore {
         provider.source === 'custom'
           ? providerOffers.filter((offer) => !offer.isAlternate)
           : [];
+      const anyEligible =
+        [...providerOffers.filter((offer) => !offer.isAlternate)].sort(byBlend)[0] ??
+        null;
       const featured =
         eligible.find(
           (offer) =>
@@ -616,9 +648,10 @@ export class PricingStore {
           .filter((offer) => offer.variant === 'standard')
           .sort(byBlend)[0] ??
         // Abliterated / uncensored specialists have no standard offers, but
-        // their tracked builds should still be featured.
+        // their builds should still be featured.
         [...eligible].sort(byBlend)[0] ??
         [...ownEligible].sort(byBlend)[0] ??
+        anyEligible ??
         null;
       return {
         provider,
@@ -655,26 +688,47 @@ export class PricingStore {
     if (storedFingerprint === DEFAULTS_FINGERPRINT) return;
 
     const defaults = defaultSelection();
-    const defaultIds = new Set(defaults);
     const current = this.selectedFamilyIds();
-    const hasDefaults = current.some((id) => defaultIds.has(id));
-    if (hasDefaults) {
-      const merged = [...current];
-      for (const id of defaults) {
-        if (!merged.includes(id)) merged.push(id);
+    const previousDefaults = storedFingerprint
+      ? storedFingerprint.split(',').filter(Boolean)
+      : [];
+    const untouchedPrevDefaults =
+      previousDefaults.length > 0 &&
+      current.length === previousDefaults.length &&
+      current.every((id) => previousDefaults.includes(id));
+
+    if (untouchedPrevDefaults) {
+      // The user had never customized the pills: replace the old default set
+      // with the new leaderboard-based defaults.
+      this.selectedFamilyIds.set(defaults);
+      writeStorage(STORAGE_SELECTED, defaults);
+      if (!defaults.includes(this.selectedFamilyId())) {
+        this.selectedFamilyId.set(DEFAULT_ACTIVE_FAMILY);
+        writeStorage(STORAGE_ACTIVE, DEFAULT_ACTIVE_FAMILY);
       }
-      const order = new Map(defaults.map((id, index) => [id, index]));
-      const original = new Map(current.map((id, index) => [id, index]));
-      merged.sort((a, b) => {
-        const aOrder = order.get(a);
-        const bOrder = order.get(b);
-        if (aOrder !== undefined && bOrder !== undefined) return aOrder - bOrder;
-        if (aOrder !== undefined) return -1;
-        if (bOrder !== undefined) return 1;
-        return (original.get(a) ?? 0) - (original.get(b) ?? 0);
-      });
-      this.selectedFamilyIds.set(merged);
-      writeStorage(STORAGE_SELECTED, merged);
+    } else {
+      const defaultIds = new Set(defaults);
+      const hasDefaults = current.some((id) => defaultIds.has(id));
+      if (hasDefaults) {
+        const merged = [...current];
+        for (const id of defaults) {
+          if (!merged.includes(id)) merged.push(id);
+        }
+        const order = new Map(defaults.map((id, index) => [id, index]));
+        const original = new Map(current.map((id, index) => [id, index]));
+        merged.sort((a, b) => {
+          const aOrder = order.get(a);
+          const bOrder = order.get(b);
+          if (aOrder !== undefined && bOrder !== undefined) {
+            return aOrder - bOrder;
+          }
+          if (aOrder !== undefined) return -1;
+          if (bOrder !== undefined) return 1;
+          return (original.get(a) ?? 0) - (original.get(b) ?? 0);
+        });
+        this.selectedFamilyIds.set(merged);
+        writeStorage(STORAGE_SELECTED, merged);
+      }
     }
 
     try {
@@ -741,11 +795,11 @@ export class PricingStore {
   resetFamilies(): void {
     const defaults = defaultSelection();
     this.selectedFamilyIds.set(defaults);
-    this.selectedFamilyId.set('deepseek-v4.1-flash-1017');
+    this.selectedFamilyId.set(DEFAULT_ACTIVE_FAMILY);
     this.variantFilter.set('all');
     this.baseVariants.set({});
     writeStorage(STORAGE_SELECTED, defaults);
-    writeStorage(STORAGE_ACTIVE, 'deepseek-v4.1-flash-1017');
+    writeStorage(STORAGE_ACTIVE, DEFAULT_ACTIVE_FAMILY);
     writeStorage(STORAGE_BASE_VARIANTS, {});
     try {
       localStorage.setItem(STORAGE_DEFAULTS_FINGERPRINT, DEFAULTS_FINGERPRINT);
@@ -1047,7 +1101,9 @@ export class PricingStore {
 
     const active = this.selectedFamilyId();
     if (!selected.includes(active)) {
-      const nextActive = selected[0] ?? '';
+      const nextActive = selected.includes(DEFAULT_ACTIVE_FAMILY)
+        ? DEFAULT_ACTIVE_FAMILY
+        : (selected[0] ?? '');
       this.selectedFamilyId.set(nextActive);
       writeStorage(STORAGE_ACTIVE, nextActive);
     }

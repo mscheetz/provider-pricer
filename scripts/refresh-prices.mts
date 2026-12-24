@@ -3,8 +3,9 @@
  *
  *   npm run data:refresh
  *
- * Pulls the 8 machine-readable providers from models.dev and scrapes the 5
- * providers that do not publish a structured feed. Writes public/data/prices.json.
+ * Pulls the 8 machine-readable providers from models.dev and snapshots the 6
+ * other providers (HTML pages plus the OpenUncensored JSON API). Writes
+ * public/data/prices.json.
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -21,6 +22,7 @@ import {
   parseAbliterator,
   parseAllModels,
   parseLutheos,
+  parseOpenUncensoredModels,
   parseUncensoredLlm,
   parseUnlid,
 } from '../src/app/data/scraped-parsers';
@@ -67,7 +69,7 @@ const scrapedPages: Record<
     parse: parseAbliterator,
   },
   lutheos: {
-    url: 'https://lutheos.com/pricing',
+    url: 'https://lutheos.com/en/pricing.md',
     parse: parseLutheos,
   },
   allmodels: {
@@ -81,6 +83,10 @@ const scrapedPages: Record<
   uncensoredllm: {
     url: 'https://uncensoredllm.ai/pricing',
     parse: parseUncensoredLlm,
+  },
+  openuncensored: {
+    url: 'https://api.openuncensored.com/v1/models',
+    parse: parseOpenUncensoredModels,
   },
 };
 
